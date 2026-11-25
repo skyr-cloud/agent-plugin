@@ -79,11 +79,11 @@ to deploy resources.
   likewise does not inherit a proposal's backoff. If a deployment was failing
   only because its resources were failing, their recovery triggers a fresh
   pass promptly so its incident closes without waiting out the backoff.
-  A **durable** resource is the exception: its destruction is *held* until a
-  person approves that particular deletion, and the teardown does not finish until
-  somebody does (see "Durable resources: deletion waits for a person"). A primary
-  ref reappears on the next fetch with retained source, without redeploying;
-  choose a different primary to stop retaining it.
+  A **durable** resource is the exception: its destruction is *held* until an
+  authorized principal approves that particular deletion. Teardown does not
+  finish until all held deletions are approved (see "Durable resources: deletion
+  waits for approval"). A primary ref reappears on the next fetch with retained
+  source, without redeploying; choose a different primary to stop retaining it.
 - **Rolling back is a first-class operation**, not a git manoeuvre: every
   deployment records which one preceded it, and `skyr deployments rollback <env>`
   redeploys that predecessor's commit as a *new* deployment. A deployment with
@@ -217,8 +217,8 @@ A deployment moves through these states:
   case; read the program rather than waiting for a warning.
 - **Undesired** — teardown: resources not adopted by the successor are
   destroyed in dependency order. A **durable** resource holds this short of
-  Down: its destroy waits for a person to approve it, and the deployment
-  carries a hold saying so while everything else comes down around it.
+  Down: its destroy waits for an authorized principal to approve it, and the
+  deployment carries a hold saying so while everything else comes down around it.
 - **Down** — nothing left; terminal.
 
 **A commit's own tests run before anything is applied.** When the repository
@@ -328,8 +328,8 @@ skyr deployments approve main             # or: reject main
   they are marked to outlive whoever declared them (`Artifact.File` is one), so
   being left unnamed is no fate for them. A **durable** resource *is* named, but
   approving the deployment does not destroy it: the destroy that follows is held
-  for an approval of its own (see "Durable resources: deletion waits for a
-  person"). And the set is a floor on both surfaces, the counts and the graph
+  for an approval of its own (see "Durable resources: deletion waits for
+  approval"). And the set is a floor on both surfaces, the counts and the graph
   alike — it is filtered by your `resource:View` one resource at a time, and one
   you may not see is dropped
   with **no flag saying so**, since that it exists at all is exactly what a
@@ -362,19 +362,30 @@ skyr deployments approve main             # or: reject main
   row in state `PROPOSED` with its hold (its `RESTORES` cell is blank: rollback
   lineage is recorded at promotion, and a proposal cannot be rolled back).
 
-## Durable resources: deletion waits for a person
+## Durable resources: deletion waits for approval
 
-Some resources hold data nothing in a configuration can put back, and those are
-**durable**: Skyr never destroys one on a reconcile pass's own authority.
-Among first-party types, `Skyr/HTTP.Resource` is durable for the window before
-it has stored the request that deletes its remote side; `Storage.Disk` is
-**not** durable (removing it destroys its data with no hold). Durability is a
-per-resource marker, answered on every transition like volatility and
-stickiness, so it is a fact about the resource rather than about its type; the
-web shows it as a marker on the resource. `skyr resources
-list` carries no durability marker — what it shows is where a deletion has got
-to: a `DELETION` column reading `PENDING` or `APPROVED`, empty for a resource
-holding none (`--format json` carries a `deletion_approval` object).
+A **durable** resource is protected against unapproved deletion. Durability is a
+per-resource marker, answered on every transition like volatility and stickiness.
+The web shows this marker. `skyr resources list` shows the approval state instead:
+a `DELETION` column reading `PENDING` or `APPROVED`, empty for a resource holding
+none (`--format json` carries a `deletion_approval` object).
+
+- **`deletionProtection: Bool?`** controls this marker on `Skyr/Storage.Disk`,
+  `Skyr/Net.Gateway`, all five `Skyr/Knob` types, `Skyr/PKI` private keys
+  (`ED25519PrivateKey`, `ECDSAPrivateKey`, `RSAPrivateKey`), and
+  `Skyr/IAM.ServiceAccount`. It defaults to `true` for writable (`.readWriteOnce`)
+  Disks, blank or image-seeded, including existing writable Disks at their next
+  transition; it defaults to `false` for read-only image Disks and the other
+  types. Under VDC billing, which has not shipped yet, a Disk or a gateway's
+  public IPv4 address stays reserved and is charged while its deletion is held,
+  until approval lets deletion proceed.
+- **To lift protection**, apply an update with `deletionProtection: false`
+  before removing the declaration in a separate push. This does not replace the
+  resource or change its contents. Or remove the declaration and approve the
+  held deletion. Once env, repo or org teardown is underway, it waits for
+  approval of every held deletion, with no timeout or force option.
+- **`Skyr/HTTP.Resource`** marks itself durable in the window before it has
+  stored the request that deletes its remote side; it does not take this flag.
 
 - **What a held destroy looks like.** The first `Destroy` — from a teardown, from
   dropping the declaration, or from `skyr resources delete` — is recorded as a
@@ -388,8 +399,8 @@ holding none (`--format json` carries a `deletion_approval` object).
   deployment sits without reaching Down; it is not a failure and opens no
   incident. A `skyr resources delete` of a resource its deployment still
   declares is one request rather than a standing one — nothing re-asks for it
-  and no hold is reported — but the request stands until somebody approves it or
-  the resource is reconciled again.
+  and no hold is reported — but the request stands until an authorized principal
+  approves it or the resource is reconciled again.
 - **How to approve it.**
 
   ```sh
@@ -405,10 +416,12 @@ holding none (`--format json` carries a `deletion_approval` object).
   approver and when. The web has the same decision on the resource page and on
   the resource list; the API is `approveResourceDeletion(resource: <QID>)`.
 - **Approving and deleting are separate permissions.** Approving needs
-  `resource:ApproveDeletion` on the resource; it lifts the hold and destroys
-  nothing, and it implies no `resource:Delete`. So `skyr resources delete` on a
-  durable resource has to be **run again after approval** — the first run only
-  requested it, the second one carries it out under the delete permission. (The
+  `resource:ApproveDeletion` on the resource. Any principal with this permission
+  can approve, including a deployment role or the principal that requested the
+  deletion. Approval lifts the hold and destroys nothing, and it implies no
+  `resource:Delete`. So `skyr resources delete` on a durable resource has to be
+  **run again after approval** — the first run only requested it, the second
+  one carries it out under the delete permission. (The
   web does that second call for you when the approver holds both; the CLI does
   not.) An approval is recorded once and never re-stamped — a second approver is
   told who decided it and when — and it outlives what it released: the tombstone
@@ -729,8 +742,10 @@ let https = gw.Port({
 The gateway's public addresses (`gw.publicIpv4`, an Elastic IP, and
 `gw.publicIpv6` when a network has IPv6) **stick until the gateway is
 deleted**, across Pod replacement and redeploys — they are the stable entry
-point to put in DNS. Full reference: the `Skyr/Net` and `Skyr/Container` pages
-of the SCL reference.
+point to put in DNS. Set `deletionProtection: true` on `Net.Gateway` to hold its
+removal for approval and retain those addresses while held; the default is
+`false`. Full reference: the `Skyr/Net` and `Skyr/Container` pages of the SCL
+reference.
 
 ### A custom domain
 
@@ -1181,9 +1196,13 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   trailing-hash Disk identity; capacity is excluded from the hash. Published
   URLs should be immutable and digest-pinned; changing bytes at the same URL
   does not refresh an existing Disk.
-  A Disk has an independent lifetime, but **removing its declaration destroys
-  live data**, without a Disk-specific deletion hold/protection flag. Deletion
-  is blocked while any Machine is attached. Operator
+  A Disk has an independent lifetime. Writable Disks default to
+  `deletionProtection: true`, including existing writable Disks at their next
+  transition; read-only image Disks default to `false`. Removing a protected
+  Disk's declaration holds deletion for approval. Under VDC billing, which has
+  not shipped yet, the Disk stays reserved and is charged at its effective
+  capacity while held, until approval lets deletion proceed. Even after
+  approval, deletion is blocked while any Machine is attached. Operator
   recovery copies may retain historical bytes until their seven-day expiry;
   they are not a customer backup API.
   On an instance serving the disk-capable Machine frontend, attach it with
@@ -1237,8 +1256,9 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   `#{ "/data": { source: .disk(data) } }`, which needs
   `resource:AttachPodToDisk` on the Disk. Several containers may mount one Disk; on rollover SCO ejects it
   from the old Pod before the new one starts, and a guest that does not release
-  it blocks the successor rather than being force-stopped. Removing a Disk's
-  declaration destroys its data (see Raw block disks above).
+  it blocks the successor rather than being force-stopped. Removing a Pod does
+  not by itself delete its Disk. Removing a protected Disk's own declaration
+  holds deletion for approval (see Raw block disks above).
 - **Privilege.** Every container in a Pod gets its own mount, PID and cgroup
   namespaces and a writable overlay root whose upper layer lives on the Pod's
   `scratch` (so root writes count against `scratch`, not `memory`, and fail with
