@@ -780,6 +780,10 @@ zone.CNAMERecord({ name: "www", target: "example.com" })
   earlier still: a TTL is a `Time.Duration`, a fixed length, and a calendar span
   is a `Time.CalendarDuration` — a type error, which `skyr check` does report.
   Records default to the zone's `defaultTtl`, itself 5 minutes unless set.
+- Two rules between records of one zone fail the deploy instead: a CNAME
+  shares its name with no other record, and nothing may sit below an
+  `NSRecord` sub-delegation (`NS dev` and `A api.dev` cannot coexist). The
+  record deployed second is refused, whichever it is.
 - Point public records at the gateway's public addresses, never at a Pod's
   private NIC addresses: those change whenever the Pod rolls over.
 
