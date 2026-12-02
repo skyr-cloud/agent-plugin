@@ -781,9 +781,10 @@ zone.CNAMERecord({ name: "www", target: "example.com" })
   is a `Time.CalendarDuration` — a type error, which `skyr check` does report.
   Records default to the zone's `defaultTtl`, itself 5 minutes unless set.
 - Two rules between records of one zone fail the deploy instead: a CNAME
-  shares its name with no other record, and nothing may sit below an
-  `NSRecord` sub-delegation (`NS dev` and `A api.dev` cannot coexist). The
-  record deployed second is refused, whichever it is.
+  shares its name with no other record, and only A/AAAA glue for the delegated
+  nameservers may sit below an `NSRecord` sub-delegation. For example, `NS dev`
+  pointing at `ns1.dev.<domain>` allows `A ns1.dev` but not `A api.dev`,
+  regardless of deployment order.
 - Point public records at the gateway's public addresses, never at a Pod's
   private NIC addresses: those change whenever the Pod rolls over.
 
