@@ -662,7 +662,7 @@ let image = Container.Image({
 
 `name`, `context`, `containerfile`, `ignorefile`, `network` and `gateway` are
 the build's identity; `cpu`/`memory`/`scratch`/`timeout` only size it
-(defaults 1500 m, 2 GiB, 8 GiB, 45 minutes; at most 2 hours). Publishing needs
+(defaults 1000 m, 1 GiB, 8 GiB, 45 minutes; at most 2 hours). Publishing needs
 `oci:Push` on the repository and `oci:Tag` on `<repository>:<env tag>`, and
 builder egress the same `resource:AttachPodToNetwork` /
 `resource:RoutePodThroughGateway` grants a pod needs. Pulls are anonymous;
