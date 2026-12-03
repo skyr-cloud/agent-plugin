@@ -1521,13 +1521,12 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   that has not materialized simply holds until it has.
   `maxSurge` (default `1`) is how far above `count` the set may go;
   `maxUnavailable` (default `0`) is how far below it may fall; both zero is
-  refused. Two things worth stating outright: **retirement is paced by
-  `maxUnavailable` alone** — at most `max(1, maxUnavailable)` teardowns in
-  flight, waiting for each to finish, however much surge headroom there is,
-  so `maxSurge: count` builds a whole generation at once and still retires
-  one at a time; and **`maxSurge` bounds what the set asks for, not what is
-  standing**, so teardown lag can briefly leave more than `count + maxSurge`
-  replicas up — leave room for it in anything counted. Mid-roll `.replicas`
+  refused. Plan capacity for **`count + maxSurge` live replicas** during a roll:
+  the set waits for retirement to finish before admitting another replica.
+  Sticky resources and resources held for deletion approval do not hold a
+  slot, but may still consume capacity or quota. `maxUnavailable` limits
+  teardowns in flight to `max(1, maxUnavailable)`; a larger surge lets more
+  replacements start in advance, not more teardowns. Mid-roll `.replicas`
   deliberately holds both generations, so a DNS record or member list over
   the whole set stays complete. A replica counts as up only once everything
   it is made of has materialized — and where a resource can say whether it
