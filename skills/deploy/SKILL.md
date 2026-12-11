@@ -415,6 +415,11 @@ none (`--format json` carries a `deletion_approval` object).
   approval, and when the deletion was already approved — naming that first
   approver and when. The web has the same decision on the resource page and on
   the resource list; the API is `approveResourceDeletion(resource: <QID>)`.
+  A user whose own account is pending deletion cannot browse resource metadata.
+  Instead, use the personal organization's **Deletion status** page, or run
+  `skyr resources held-deletions` and pass a listed full QID to
+  `skyr resources approve-deletion`. The CLI confirms the QID without reading
+  the resource, and the mutation checks that its deletion is still pending.
 - **Approving and deleting are separate permissions.** Approving needs
   `resource:ApproveDeletion` on the resource. Any principal with this permission
   can approve, including a deployment role or the principal that requested the
