@@ -376,9 +376,9 @@ none (`--format json` carries a `deletion_approval` object).
   `Skyr/IAM.ServiceAccount`. It defaults to `true` for writable (`.readWriteOnce`)
   Disks, blank or image-seeded, including existing writable Disks at their next
   transition; it defaults to `false` for read-only image Disks and the other
-  types. Under VDC billing, which has not shipped yet, a Disk or a gateway's
-  public IPv4 address stays reserved and is charged while its deletion is held,
-  until approval lets deletion proceed.
+  types. A Disk or a gateway's public IPv4 address stays reserved while its
+  deletion is held. Where VDC pricing is active, charges continue until
+  approval lets deletion proceed.
 - **To lift protection**, apply an update with `deletionProtection: false`
   before removing the declaration in a separate push. This does not replace the
   resource or change its contents. Or remove the declaration and approve the
@@ -582,11 +582,12 @@ its claims: CPU is the sum of the containers' `cpu` plus a fixed 250 m guest
 allowance (the containers may sum to at most 31750 m), memory is the sum of
 their `memory` plus a guest allowance (for the current guest 544 MiB plus an
 eighth of the containers' total, rounded up to whole MiB). The allowances are
-fixed, not configurable, and part of what the pod reserves — a pod is charged as
-that machine's VDC usage (CPU and memory reservation including the allowance,
-`scratch` as disk space, mounted Disks, gateway egress), by VDC billing that has
-not shipped yet; nothing about a pod is priced today, and its usage charts are a
-debugging surface, not a ledger. A pod keeps the guest version (and allowance)
+fixed, not configurable, and part of what the pod reserves. Where VDC pricing
+is active, a Pod is charged for its Machine's CPU, memory and scratch
+reservations, including the guest allowance. Disks and a gateway's public IPv4
+address are priced separately, and gateway egress is not charged yet. The
+pod's usage charts show actual utilization, not billed reservations.
+A pod keeps the guest version (and allowance)
 it was created with: there are **no forced guest upgrades** — a pod picks up a
 newer guest only when it rolls over to a new identity. The machine itself is
 invisible: no power actions, no console, nothing to address but the pod.
@@ -640,8 +641,7 @@ section). Prefer digest pins for reproducibility.
 
 The guest pulls anonymously over HTTPS through the Pod's data NIC and the
 user's VDC gateway. There is no platform pull-through/cache or support for
-private third-party registry credentials. Gateway egress accounting belongs to
-the VDC Billing project; this does not mean VDC-ledger billing has shipped.
+private third-party registry credentials. Gateway egress is not charged yet.
 Only the instance's exact `cr.<apex>` host uses the platform service-link mirror;
 its images must be digest-pinned and work even on NIC-less Pods with no gateway.
 Lookalike hosts and public references cannot use that mirror as a proxy.
@@ -1173,9 +1173,10 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   ordering. It survives reboot and Stop/Start on the same host, but **loses all
   contents when the Machine moves to another host**, or the entry/Machine is
   removed. Never use it as durable storage or a boot disk. Capacity is reserved
-  while stopped too, billed as disk space, and oversized requests fail
-  scheduling. Growing is allowed, shrinking is refused; scratch changes reboot
-  a running Machine, leave a stopped one stopped, and preserve the serial.
+  while stopped too and charged at the scratch rate where VDC pricing is
+  active. Oversized requests fail scheduling. Growing is allowed, shrinking is
+  refused; scratch changes reboot a running Machine, leave a stopped one
+  stopped, and preserve the serial.
   Guest filesystem growth remains the guest's responsibility.
 
 
@@ -1209,9 +1210,9 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   A Disk has an independent lifetime. Writable Disks default to
   `deletionProtection: true`, including existing writable Disks at their next
   transition; read-only image Disks default to `false`. Removing a protected
-  Disk's declaration holds deletion for approval. Under VDC billing, which has
-  not shipped yet, the Disk stays reserved and is charged at its effective
-  capacity while held, until approval lets deletion proceed. Even after
+  Disk's declaration holds deletion for approval. The Disk stays reserved at
+  its effective capacity while its deletion is held. Where VDC pricing is
+  active, charges continue until approval lets deletion proceed. Even after
   approval, deletion is blocked while any Machine is attached. Operator
   recovery copies may retain historical bytes until their seven-day expiry;
   they are not a customer backup API.
