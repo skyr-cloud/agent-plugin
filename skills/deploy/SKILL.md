@@ -585,8 +585,9 @@ eighth of the containers' total, rounded up to whole MiB). The allowances are
 fixed, not configurable, and part of what the pod reserves. Where VDC pricing
 is active, a Pod is charged for its Machine's CPU, memory and scratch
 reservations, including the guest allowance. Disks and a gateway's public IPv4
-address are priced separately, and gateway egress is not charged yet. The
-pod's usage charts show actual utilization, not billed reservations.
+address are priced separately. Gateway egress is billed to the gateway's owner,
+not per Pod, where egress metering and pricing are enabled (development only).
+The pod's usage charts show actual utilization, not billed reservations.
 A pod keeps the guest version (and allowance)
 it was created with: there are **no forced guest upgrades** — a pod picks up a
 newer guest only when it rolls over to a new identity. The machine itself is
@@ -641,7 +642,7 @@ section). Prefer digest pins for reproducibility.
 
 The guest pulls anonymously over HTTPS through the Pod's data NIC and the
 user's VDC gateway. There is no platform pull-through/cache or support for
-private third-party registry credentials. Gateway egress is not charged yet.
+private third-party registry credentials.
 Only the instance's exact `cr.<apex>` host uses the platform service-link mirror;
 its images must be digest-pinned and work even on NIC-less Pods with no gateway.
 Lookalike hosts and public references cannot use that mirror as a proxy.
@@ -670,8 +671,9 @@ the build's identity; `cpu`/`memory`/`scratch`/`timeout` only size it
 (defaults 1000 m, 1 GiB, 8 GiB, 45 minutes; at most 2 hours). Publishing needs
 `oci:Push` on the repository and `oci:Tag` on `<repository>:<env tag>`, and
 builder egress the same `resource:AttachPodToNetwork` /
-`resource:RoutePodThroughGateway` grants a pod needs. Pulls are anonymous;
-private third-party registries are not supported.
+`resource:RoutePodThroughGateway` grants a pod needs. Build traffic is billed
+like any other gateway egress where metering and pricing are enabled. Pulls
+are anonymous; private third-party registries are not supported.
 
 Build contexts are limited to 512 MiB of extracted content and 100,000 visited
 entries, with at most 64 MiB per file or symlink target. Use `ignorefile` to
@@ -751,6 +753,14 @@ point to put in DNS. Set `deletionProtection: true` on `Net.Gateway` to hold its
 removal for approval and retain those addresses while held; the default is
 `false`. Full reference: the `Skyr/Net` and `Skyr/Container` pages of the SCL
 reference.
+
+**Gateway egress.** Where metering and pricing are enabled (development only),
+the gateway owner's organization pays €0.12 per GiB of IPv4 and IPv6 bytes,
+including IP headers, that leave through the gateway's public interface toward
+public destinations. This includes Skyr's own public endpoints if reached via
+the uplink, even if traffic stays on AWS's network. Ingress is free; outbound
+replies count. Private networking, internal service links and unrelated host
+traffic do not count.
 
 ### A custom domain
 
