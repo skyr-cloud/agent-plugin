@@ -522,9 +522,11 @@ Package.Manifest
 }
 ```
 
-Specifiers pin a git ref: a bare name is a **branch** (follows that branch's
-active deployment), `tag:<name>` is a tag, and a 40-hex string is a **commit
-hash** (fully deterministic). Branch/tag pins are *volatile*: the deployment
+A bare name is a **branch**, `tag:<name>` is a **tag**, and a 40-hex string
+is a **commit hash** (fully deterministic). A branch or tag follows its
+environment's unique, unsuperseded `Desired` deployment, never a proposal
+or a retiring deployment. With no such head or more than one, the import
+fails. Branch/tag pins are *volatile*: the deployment
 keeps reconciling foreign changes and stays in the `Desired` state forever,
 never settling into `Up`. Pin hashes to settle. Edit the manifest directly or
 via the CLI: `skyr deps list` / `skyr deps add acme/platform main` /
