@@ -573,9 +573,35 @@ images (`"docker.io/library/caddy:2"`) work as `image` values only given a
 gateway and data NIC (below). `containers` is a **name-keyed map**
 (`#{ "name": { ... } }`); the key names the container in logs and, for
 containers that can finish, in the pod's `exitCodes` output. `cpu` and
-`memory` are **required** on every container — both are hard limits. Containers in the same pod share a network namespace, so
-siblings reach each other on `localhost`. There are no health probes: a
-container counts as working while its process runs.
+`memory` are **required** on every container — both are hard limits. Containers
+in the same pod share a network namespace, so siblings reach each other on
+`localhost`.
+
+**Health probes.** A service without a probe counts as ready when its process
+starts. On a container with `restart: .always` (the default), add
+`probe: { kind: .http({ port: 8080, path: "/health" }) }` for a GET that passes
+on HTTP 200–399 (`path` defaults to `/`), or
+`probe: { kind: .tcp({ port: 8080 }) }` to check that a TCP connection opens.
+Both dial `127.0.0.1` inside the pod: a listener bound only to IPv6 or the pod's
+data address cannot answer, and a sibling listening on the port can satisfy
+the check. No port needs to be published.
+
+Optional probe fields and defaults: `initialDelay` (none), `interval` (5 s),
+`timeout` (1 s), `failureThreshold` (3), `startupWindow` (120 s). Write
+positive durations using `Std/Time`, e.g. `Time.second`. The container starts
+unready and becomes ready on the first pass. Before that, a failure stops it
+only once the startup window has elapsed. After the first pass, reaching the
+failure threshold clears readiness and stops the container. It restarts with
+the usual backoff and starts probing anew. The pod reads Degraded while a
+probe is unready; probe failure opens no incident.
+
+Use `with (pod.health)` around a dependent declaration to wait for the pod's
+first Healthy result, which requires every probe to pass. Using just the pod's
+address does not wait for health. In a `Rollout.ReplicaSet`, return the whole
+pod to gate the roll on readiness. This is a first-start gate, not a continuous
+one: dependents still need to retry when the service restarts. Adding, changing
+or removing a probe replaces the pod, and replacing a pod that holds a
+`Storage.Disk` has downtime even with a readiness gate.
 
 **What a pod costs.** A Pod runs as its own hidden virtual machine, sized from
 its claims: CPU is the sum of the containers' `cpu` plus a fixed 250 m guest
@@ -1007,8 +1033,9 @@ optional policy fields:
   (a signed 64-bit integer). A `Time.Duration` is a fixed length (a multiple of
   `Time.second`, `Time.day`, `Time.week`, and so on); a calendar-month span is a
   `Time.CalendarDuration` and does not type-check here.
-- There is **no `probe`**: health probes are not supported. A container is
-  judged by its process — running, restarting, or finished.
+
+A `probe` is for services with `restart: .always`, not job containers using
+`.onFailure` or `.never`. Bound a stuck job attempt with `timeout`.
 
 A **job** is just a pod whose container uses `.onFailure`/`.never`; job-ness is
 implied by configuration, never declared.
@@ -1548,13 +1575,13 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   it is made of has materialized — and where a resource can say whether it
   *works*, materialized includes having been seen working: a pod counts once
   its addresses are allocated, its finishable containers have finished, and
-  every container that keeps it alive is either running or finished with the
-  work it was given (a clean exit for an `.onFailure` job, any exit for a `.never` one — a job that
-  gave up does not count). So returning the whole pod from `replica` is what
-  makes a replacement that comes up broken **hold** the roll (old generation
-  still serving, a `Crash` incident saying why) instead of retiring a replica
-  that works; the gate is one-way, and a replica that has stood is not
-  retired by later unhealth. The set is volatile (deployment stays `Desired`)
+  its `health` has resolved. A container that keeps the pod alive must be
+  running or have finished its work (a clean exit for an `.onFailure` job,
+  any exit for a `.never` one). Every probed container must be ready. Return
+  the whole pod from `replica` to **hold** the roll if a replacement never
+  gets ready. A probe that never passes can hold a roll without opening a
+  `Crash` incident. The gate is one-way: a replica that has stood is not
+  retired if it later becomes unhealthy. The set is volatile (deployment stays `Desired`)
   until it settles. Everything a replica builds is a sub-resource of the set.
   `name` is the whole identity — renaming rebuilds from scratch,
   while `count: 0` keeps the set and holds nothing. A deployment paces the roll
@@ -1735,15 +1762,14 @@ real judgment, mirrored in its `health` output (`.healthy`/`.degraded`/
   another pod or lost; a pod whose machine stopped before its final status was
   recorded. The message points at the pod log for the details.
 - **Degraded** (`.degraded`, no incident, and it *closes* open ones): a
-  container in restart backoff after a failure — so a crash-looping `.always`
-  service reads degraded, not down, since it is being restarted; a guest that
-  is not responding; a guest that has not yet accepted the current
-  configuration.
+  container restarting after a failure; a probe that has not passed on this
+  attempt or has lost readiness; a guest that is not responding or has not
+  yet accepted the current configuration.
 
 A pod whose machine disappeared is re-created silently rather than reported as
-a crash. A pod that has never been ready keeps `health` pending even while an
-incident reports it broken, and does not count as standing for a `ReplicaSet` —
-that is what explains a roll that is not advancing.
+a crash. A pod that has never been ready keeps `health` pending and does not
+count as standing for a `ReplicaSet` that returns the whole pod. Look at its
+badge and logs to see why it isn't ready: failed probes do not open incidents.
 
 An **uncaught SCL exception** during evaluation — unwrapping a `nil`, an
 out-of-range constructor input, any top-level `raise` your config doesn't `catch` —
