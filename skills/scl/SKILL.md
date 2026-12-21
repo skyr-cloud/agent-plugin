@@ -504,9 +504,8 @@ both is an ambiguous-module error.
 
 ## Package.scle and cross-repo imports
 
-To import modules from another repository, declare the dependency in
-`Package.scle` at the repo root — itself an SCLE file whose value is a
-`Std/Package.Manifest`:
+To add a direct dependency, declare it in `Package.scle` at the repo root —
+an SCLE file whose value is a `Std/Package.Manifest`:
 
 ```scl
 import Std/Package
@@ -526,10 +525,10 @@ A bare name is a **branch**, `tag:<name>` is a **tag**, and a 40-hex string
 is a **commit hash** (fully deterministic). A branch or tag follows its
 environment's unique, unsuperseded `Desired` deployment, never a proposal
 or a retiring deployment. With no such head or more than one, the import
-fails. Branch/tag pins are *volatile*: the deployment
-keeps reconciling foreign changes and stays in the `Desired` state forever,
-never settling into `Up`. Pin hashes to settle. Edit the manifest directly or
-via the CLI: `skyr deps list` / `skyr deps add acme/platform main` /
+fails. Any branch/tag pin, even a transitive one, keeps the deployment
+*volatile*: it stays in `Desired` to reconcile foreign changes. Pin every
+dependency to a hash to settle into `Up`. Edit the manifest directly or via
+the CLI: `skyr deps list` / `skyr deps add acme/platform main` /
 `skyr deps rm acme/platform`.
 
 Once declared, import by qualified path:
@@ -541,21 +540,22 @@ let url = Database.primaryUrl               // remote state: read their outputs
 let bucket = Database.makeBucket({ ... })   // remote module: resource is YOURS
 ```
 
-The manifest is the only way in: importing a repo that `dependencies` does not
-name is a `module not found` compile error, even if that repo is deployed and
-running. Add the entry first. A repository may not list itself as a
-dependency: its own modules always come from the commit being deployed, so a
-resource several of its environments share (a shared `Knob.Secret`, say) lives
-in a separate repository they all import.
+Skyr reads each dependency's `Package.scle` at its resolved commit and follows
+its declarations recursively. Any module can import from any repo declared in
+the graph; a foreign repo outside it gives `module not found`. During
+deployment, identical pins are resolved once; different pins for the same repo
+fail and name both pins, even if they resolve to the same commit. A dependency
+may not point back to the deploying repo, directly or transitively: its own
+modules always come from the commit being deployed.
 
-A dependency may be in **any** org. Declaring it only asks — the importing
-repo's deployment role must hold `repository:View` on the dependency's
-`org/repo`, checked live on every pass before any of its source is read. Within
-your own org the default `Super` deployment role already covers it; across orgs
-the *dependency's* org grants it, by naming the importer's deployment-role QID
-in an `IAM.Policy` of its own (policies are always evaluated in the object's
-org, so no org can grant itself access to another's repos). Missing the grant
-fails the deployment with an incident naming the repo and the verb.
+A dependency may be in **any** org. Declaring it only asks — the deploying
+repo's deployment role needs `repository:View` on every direct and transitive
+dependency before reading its manifest or other source, checked on every pass.
+Within your own org the default `Super` deployment role already covers it;
+across orgs the *dependency's* org grants it by naming the importer's
+deployment-role QID in an `IAM.Policy` of its own. Policies are evaluated in
+the object's org, so no org can grant itself access to another's repos. A
+missing grant fails the deployment with an incident naming the repo and verb.
 
 A policy subject must name its org outright: a `*` in the subject's organization
 identity — the prefix before the first `/` or `::`, a bare `*` included — is
@@ -832,9 +832,9 @@ skyr repl                   # interactive: evaluate expressions, inspect types
   disk-caches). Pure-`Std/` packages check fully offline. If a `Skyr/*`
   import won't resolve and the machine is offline with a cold cache, that's
   why — it is not necessarily a typo.
-- Cross-repo imports resolve through the instance too, and need the
-  dependency repos to exist there *and* be declared in `Package.scle`. An
-  undeclared repo is a `module not found` error, not a typo.
+- Cross-repo imports resolve through the instance too, following direct and
+  transitive `Package.scle` declarations. Unlike deployment, `skyr check`
+  compares resolved commit hashes, not the pin specifiers.
 
 Fix diagnostics in source order — SCL errors carry causal chains for nested
 type mismatches, and an early resolution failure often cascades.
