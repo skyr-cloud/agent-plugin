@@ -61,12 +61,15 @@ to deploy resources.
   exactly what is under review, and empty when nothing is. Branch names under
   `deploy/` — and the bare name `deploy` — are reserved and cannot be
   environments; tags have no proposal ref.
-- A repository's **primary environment** is its first created branch or tag,
-  including a first push for approval. It stays primary until explicitly changed
+- An empty repository opens on a virtual `main` with no deployment or Git ref.
+  The first branch pushed, including a push for approval, becomes the **primary
+  environment**. Existing repositories without a selection prefer `main`, then
+  another available environment. You can choose a different branch or tag
   in repository settings (`repository:Update` plus viewing the selected
-  environment), and changing it never deploys or tears anything down. It stays
-  visible and fetchable after teardown: branches retain their ordinary and
-  `deploy/` refs, tags only their tag ref. Source is the last actual head, not a
+  environment). This never deploys or tears anything down. On instances with
+  source retention enabled, you can still fetch the primary after teardown:
+  branches retain their ordinary and `deploy/` refs, tags only their tag ref.
+  Source is the last actual head, not a
   newer unapproved proposal; a never-deployed primary retains its initial
   proposal even after withdrawal. That ordinary branch ref is retained source,
   not proof it was deployed. A pending proposal still wins under `deploy/`.
