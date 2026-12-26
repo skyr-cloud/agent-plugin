@@ -151,8 +151,9 @@ A deployment moves through these states:
   held on somebody's decision. See the approval section below.
 - **Desired** — actively reconciled: evaluate config, create/update/adopt
   resources. Most deployments start here.
-- **Up** — converged *and* every resource is non-volatile; Skyr stops
-  re-evaluating until the next push.
+- **Up** — the website's label for a converged Desired deployment; the API and
+  the CLI keep reporting `DESIRED`. If every resource is non-volatile, Skyr also
+  stops re-evaluating until the next push.
 - **Lingering** — superseded by a newer push; waits while the new deployment
   rolls out and adopts shared resources. It keeps serving until the successor
   converges, and *not converged* includes a resource the successor cannot yet
@@ -1488,7 +1489,7 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   act as its deployment role (default `Super`). A subject may **not**
   wildcard its org identity: a `*` before the first `/` or `::` — a bare `*`
   included — is rejected at authoring time, so name each org (a `*` past the
-  org, like `"acme::*"` or `"acme/*::…"`, is fine). The one bare-string
+  org, like `"acme/*"` for every role the org declares, is fine). The one bare-string
   subject is `Anonymous`, the
   global sentinel meaning *anyone at all*: naming it publishes the
   granted reads to the public — and `repository:View` on it makes the source
@@ -1496,7 +1497,7 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   signed out, signed in elsewhere, or a member of the org acting as a narrow
   role, while only a small read allowlist ever takes effect for it. Full model — matcher semantics, object
   shapes, what each verb gates, the anonymous surface:
-  `curl -s https://skyr.foo/~docs/iam.md`.
+  `curl -s https://skyr.foo/~docs/iam.md` and `…/~docs/iam/public-access.md`.
 - **`IAM.ServiceAccount({ name, role })`** — a **service account**: the third
   kind of principal, a non-human identity an external system (CI, a bot, an
   agent) signs in as with a role of its own instead of borrowing a person's.
@@ -1837,17 +1838,30 @@ grepping:
 
 ```sh
 curl -s https://skyr.foo/llms.txt                    # index of all doc pages
-curl -s https://skyr.foo/~docs/deployments.md        # lifecycle, supersession, ownership in depth
-curl -s https://skyr.foo/~docs/resources.md          # what every resource does: transitions, drift, reads
+curl -s https://skyr.foo/~docs/deployments.md        # environments, lifecycle, supersession, failures
+curl -s https://skyr.foo/~docs/deployments/approvals.md    # pushing for approval, protecting an environment
+curl -s https://skyr.foo/~docs/deployments/rollbacks.md    # rolling back, by hand and from configuration
+curl -s https://skyr.foo/~docs/deployments/replica-sets.md # Rollout.ReplicaSet and pacing
+curl -s https://skyr.foo/~docs/resources.md          # identity, region, lifecycle, repair, reads
+curl -s https://skyr.foo/~docs/resources/dependencies.md        # pending values, conditions, why a rollout waits
+curl -s https://skyr.foo/~docs/resources/deletion-protection.md # durable resources, approving a held deletion
+curl -s https://skyr.foo/~docs/containers.md         # Pods: sizing, scratch, files, probes, health
+curl -s https://skyr.foo/~docs/containers/images.md  # building images, public images, the registry
+curl -s https://skyr.foo/~docs/containers/debugging.md # logs, exec, port-forward
 curl -s https://skyr.foo/~docs/jobs.md               # restart policy, jobs, cron-style scheduling
-curl -s https://skyr.foo/~docs/machine-images.md     # Machine bootDisk contract, guest image authoring
-curl -s https://skyr.foo/~docs/networking.md         # Pod networks, gateways, ports, private DNS, sharing
+curl -s https://skyr.foo/~docs/machines.md           # Machines: size, disks, power, console
+curl -s https://skyr.foo/~docs/machine-images.md     # building and publishing a boot image
+curl -s https://skyr.foo/~docs/storage.md            # Disks, growing them, backups
+curl -s https://skyr.foo/~docs/networking.md         # networks, gateways, ports, private DNS, sharing
+curl -s https://skyr.foo/~docs/networking/https.md   # your own domain with a certificate, end to end
 curl -s https://skyr.foo/~docs/status.md             # health, incidents, notifications
 curl -s https://skyr.foo/~docs/secrets.md            # secrets: resource-owned, Knob.Secret, consumption, sharing, IAM
 curl -s https://skyr.foo/~docs/knobs.md              # knobs: the five types, awaiting-input gating, skyr knobs CLI
 curl -s https://skyr.foo/~docs/deletion.md           # deleting repos, orgs, and accounts
 curl -s https://skyr.foo/~docs/cross-repo-imports.md # depending on another repo, and sharing resources with one
 curl -s https://skyr.foo/~docs/iam.md                # permissions: roles, policies, matchers, verbs
+curl -s https://skyr.foo/~docs/iam/service-accounts.md # an identity for CI, and pushing from it
+curl -s https://skyr.foo/~docs/iam/public-access.md  # publishing a repository to Anonymous
 curl -s https://skyr.foo/~docs/terraform.md          # Skyr/AWS and the other provider-backed modules
 curl -s https://skyr.foo/~docs/scl/reference.md      # every documented module, one line each
 ```

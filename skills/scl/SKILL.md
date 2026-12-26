@@ -559,8 +559,8 @@ missing grant fails the deployment with an incident naming the repo and verb.
 
 A policy subject must name its org outright: a `*` in the subject's organization
 identity — the prefix before the first `/` or `::`, a bare `*` included — is
-rejected at authoring time (a `*` past it, like `"acme::*"` or `"acme/*::…"`, is
-fine). The one exception is
+rejected at authoring time (a `*` past it, like `"acme/*"` for every role the org
+declares, is fine). The one exception is
 the bare `Anonymous` sentinel, which an org names as a subject to publish reads
 — and, via `repository:View`, cloneable source over `ssh://nobody@…` — to
 *anyone*: it is consulted whoever the caller acts as, signed-out callers, other
@@ -759,8 +759,10 @@ curl -s https://skyr.foo/llms.txt                        # index of all doc page
 curl -s https://skyr.foo/~docs/scl/reference.md          # every documented module, one line each
 curl -s https://skyr.foo/~docs/scl/syntax.md             # complete syntax reference
 curl -s https://skyr.foo/~docs/scl/types.md              # type system in depth
+curl -s https://skyr.foo/~docs/scl/testing.md            # @test, Std/Test and `skyr test`
 curl -s https://skyr.foo/~docs/cross-repo-imports.md     # Package.scle details
 curl -s https://skyr.foo/~docs/resources.md              # what declaring a resource means at deploy time
+curl -s https://skyr.foo/~docs/resources/dependencies.md # pending values, conditions, `with`
 curl -s https://skyr.foo/~docs/iam.md                    # roles and policies: Skyr/IAM, in words and examples
 curl -s https://skyr.foo/~docs/terraform.md              # Skyr/AWS and the other provider-backed modules
 ```
