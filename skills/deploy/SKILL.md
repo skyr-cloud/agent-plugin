@@ -47,7 +47,7 @@ to deploy resources.
   are *adopted* (ownership transfers), not recreated.
 - **An edge comes from using another resource's outputs** — either building a
   resource's inputs from them, or gating its declaration on them
-  (`if (job.exitCodes["job"] == 0) Container.Pod({...})`). There is no
+  (`if (flag.value) Container.Pod({...})` for a `Knob.Toggle`). There is no
   `depends_on`; both kinds are worked out for you, and SCL's
   `with (a) B({...})` writes the edge explicitly where neither flow carries it
   (the `scl` skill covers it). Edges order creation and,
@@ -1048,8 +1048,8 @@ implied by configuration, never declared.
 import Skyr/Container
 import Std/Time
 
-// A one-shot migration: retries until it exits 0, then the pod finishes. Its
-// machine stops but keeps its reservation until the Pod is destroyed.
+// The migration runs until it exits 0 or exhausts its five retries. The pod's
+// machine then stops but keeps its reservation until the Pod is destroyed.
 let migrate = Container.Pod({
     name: "migrate",
     scratch: 1073741824,
@@ -1072,30 +1072,30 @@ forever and has **no key**, so reading it yields `nil`. A key that exists is a
 gate with plain control flow, keying the specific container:
 
 ```scl
-// `serve` is created only once the migration exits cleanly; while the code is
-// pending the `if` condition is pending, neither branch runs, and the pass says
-// so — it is a branch that could have declared and did not, which holds the
-// rollout exactly as a resource with a pending input does.
+// While the exit code is pending, neither branch runs and the rollout waits.
+let MigrationFailed = exception(Str)
 let serve = if (migrate.exitCodes["migrate"] == 0)
     Container.Pod({
         name: "serve",
         scratch: 1073741824,
         containers: #{ "web": { image: webImage.url, cpu: 1000, memory: 536870912 } },
     })
+else
+    raise MigrationFailed("The migration failed. See the log of the migrate Pod.")
 ```
 
-The gate lives in the `if` condition, not the pod's inputs, so `serve`'s
-identity stays stable — and gating on `migrate` is an edge all the same, so
-teardown destroys `serve` first and `migrate` outlives it. An `else` branch
-handles remediation on a final non-zero exit.
+**Keep the `else` when you set `maxRetries`.** On a final non-zero exit,
+`raise` fails evaluation and the previous version keeps serving. Without it,
+the configuration would omit `serve` and Skyr would destroy the previous pod.
 
-Two consequences of unkeyed `.always` containers, both quiet: a comparison
-against a missing key is `nil == 0` — **false immediately**, taking the `else`
-branch rather than waiting, so a gate naming the wrong container looks like a
-gate whose condition is merely false (compare against `nil` when you mean "has
-it terminated"); and a fold over the whole map no longer wedges on pending,
-but over a pod of nothing but `.always` containers it folds an **empty** map,
-where `List.all` is vacuously `true`. Key the container you mean.
+The condition makes `serve` depend on `migrate` without changing `serve`'s
+identity. Changing an input such as `webImage.url` still replaces the pod.
+On teardown, Skyr destroys `serve` before `migrate`.
+
+A missing key reads as `nil`, so a typo in the container name raises
+`MigrationFailed` immediately. A pod with only `.always` containers has an
+**empty** `exitCodes` map, so `List.all` over its values returns `true`.
+Key the container you mean.
 
 **Cron** is a job pod whose *name* embeds a tick value from `Time.now` (or
 `Time.tick(interval, offset)` for an offset schedule like "04:00 UTC daily").
