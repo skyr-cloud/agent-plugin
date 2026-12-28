@@ -735,8 +735,8 @@ Test.group("podName", fn()
   expression — but `@test export` is a hard error, and a statement *without*
   the mark may not reference a binding, type, or import a `@test` statement
   introduced. Test code reading ordinary code is free.
-- **An unmarked test statement runs nowhere** — a deployment no-ops it, and a
-  test run drops it as an unmarked bare expression. Mark it.
+- An unmarked **bare** `Test.it` runs nowhere. An unmarked `let` is ordinary
+  code even in a dependency, so a `Test.it` it calls counts. Mark both.
 
 **Tests are verdicts over values, never over resources.** A test run holds no
 resource state, so every resource output reads pending and a case that reaches
@@ -818,7 +818,11 @@ skyr repl                   # interactive: evaluate expressions, inspect types
   directory (override with `--root`). It stops before evaluation, so it
   catches syntax, resolution, and type errors — not eval-time errors like
   conflicting duplicate resource declarations.
-- `skyr test` takes the same `--root`/`--package` flags. It prints one line
+- `skyr test` takes the same `--root`/`--package` flags. It runs `@test`
+  statements in your package's modules reachable from `Main.scl`. Tests in
+  dependencies and plugin modules are checked but not run. Use `--format json`
+  for one report with `passed`, `status`, `summary`, `cases` and compiler
+  `diagnostics`. By default it prints one line
   per case — `pass`/`fail`/`raise`/`await`, then the case's group path and
   name — with the expectation and the source trace under each failure, and
   exits nonzero if any case failed, so it drops into a pre-commit hook or a CI
