@@ -1428,8 +1428,18 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   `resource:View` (the ordinary resource verbs); revealing a `Secret` knob's
   value needs `secret:View` on `<knob QID>!value`.
 - **`Artifact.File({ name, contents, mediaType })`** stores a file and
-  returns a time-limited download `url` — useful for exposing generated
-  config, reports, or deployment metadata.
+  returns a download `url` — useful for exposing generated config, reports, or
+  deployment metadata. The URL is
+  `https://artifacts.<region>.<apex>/<artifact QID>` (percent-encoded), where
+  the artifact QID is the File's resource QID plus `~file`. It carries no
+  signature and does not expire. Fetching it needs only `artifact:Download` on
+  that QID: send an organization token as `Authorization: Bearer …` (no header
+  acts as `Anonymous`; a bad or expired token is `401`; denied or absent is
+  `404`). `contents` is a resource input, so `resource:View` still reveals it.
+  Changing `name`, `contents` or `mediaType` makes a new File with a new URL;
+  the old sticky one keeps serving until deleted by hand, which also removes
+  the stored bytes. See <https://skyr.cloud/~docs/artifacts/> for a
+  service-account download example.
 - **`HTTP.Resource({ name, state?, create?, check?, update?, delete? })`**
   manages anything an HTTP API exposes: one request per lifecycle transition,
   each transition's response back as `created`/`checked`/`updated`. `create`

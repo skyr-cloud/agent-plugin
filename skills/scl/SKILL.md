@@ -599,7 +599,7 @@ let readme = Artifact.File({
 })
 
 // Using an output creates the dependency: this file is only written after
-// `readme` exists and its time-limited download URL is known.
+// `readme` exists and its download URL is known.
 Artifact.File({
     name: "index.txt",
     contents: "readme lives at {readme.url}",
