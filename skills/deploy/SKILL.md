@@ -1632,11 +1632,14 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   branch or tag, not a commit hash.
 - **`Skyr/AWS/*`** — resources in *your own* AWS account (billed by AWS, not
   Skyr), surfacing the Terraform AWS provider as one module per AWS service
-  (`Skyr/AWS/S3`, `Skyr/AWS/DynamoDB`, …); import only the services you use.
+  (`Skyr/AWS/Cognito`, `Skyr/AWS/S3`, …); import only the services you use.
   Each service module exports `provider(config)` — bind it once with `region`
   plus `accessKey`/`secretKey` as `.literal(…)`/`.secret(ref)` values (same
   secret machinery as pod `env`), then call constructors off the bound
-  provider: `s3.Bucket("skyr-name", { …inputs })`. The first positional
+  provider, e.g. `cognito.UserPool("customers", { name: "acme-customers" })`.
+  Not all Terraform types are available. For example, you can read an existing
+  S3 bucket with `s3.ReadBucket("logs", { bucket: "acme-logs" })` but you
+  cannot create one with `Skyr/AWS/S3`. The first positional
   argument is the Skyr identity (renaming = destroy + create), and inputs the
   provider deems non-updatable also replace on change, mirroring Terraform's
   requires-replace. Field names come from the provider's own schema — trust
