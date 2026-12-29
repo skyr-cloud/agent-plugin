@@ -1797,13 +1797,18 @@ out-of-range constructor input, any top-level `raise` your config doesn't `catch
 opens a `CannotProgress` incident carrying the exception's message, so a missing
 input surfaces on the deployment instead of silently stalling.
 
-Any evaluation that can't finish fails the pass the same way — same
-`CannotProgress` incident, same backoff — and applies **no** partial effects:
-nothing is created, updated, or destroyed from an evaluation that didn't
-complete. Beyond an uncaught exception, the other way to trip this is
-**exhausting the per-pass resource budget**: each evaluation runs under a
-generous ceiling on work, memory, and wall-clock time (ten seconds by default),
-so a runaway loop or an enormous value (`List.range` over billions, a string
+Other evaluation errors, such as division by zero or naming an unserved
+region, open the same `CannotProgress` incident with the same backoff.
+**Evaluation is not a transaction.** As Skyr evaluates a Desired deployment,
+it can create, update or take ownership of resources, even those the previous
+deployment uses. An error does not cancel requests already sent or roll back
+those changes. A pass that stops at an evaluation error destroys nothing and
+grants no terminal handoff of a replica member.
+
+**Exhausting the per-pass resource budget** is also an evaluation error.
+Each evaluation runs under a generous ceiling on work, memory, and wall-clock
+time (ten seconds by default).
+A runaway loop or an enormous value (`List.range` over billions, a string
 repeated to gigabytes) fails with an incident naming the limit hit. Two further
 limits are fixed rather than granted: how deeply the *built-in* higher-order
 functions (`List.map` and its kin) may nest inside one another, and how deeply a
