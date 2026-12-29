@@ -110,8 +110,8 @@ user?.name ?? "anonymous"       // optional chaining; result is Str
 A guard can narrow an optional: `if (port != nil) port + 1`. The right
 operand of `&&` assumes the left is true, and that of `||` assumes it is
 false. Both `port != nil && port > 0` and `port == nil || port > 0` work
-for `port: Int?`. The compiler checks the right operand just like the
-corresponding `if` branch (`then` for `&&`, `else` for `||`).
+for `port: Int?`. The right operand is checked with the same narrowing
+facts as the corresponding `if` branch (`then` for `&&`, `else` for `||`).
 
 **Breaking change:** after proving a value non-`nil`, remove its `??`
 fallback, change `?.` to `.`, and remove any `case nil:` arm. These are
