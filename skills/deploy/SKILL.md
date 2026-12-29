@@ -135,10 +135,12 @@ an authenticated identity, and a git remote pointing at the instance.
   ```
 
 The CLI infers org/repo from the `skyr` remote (falling back to `origin`)
-and the environment from the current branch. Everything can be overridden
-with `--org`/`--repo`/`--env` flags or `SKYR_ORG`/`SKYR_REPO`/`SKYR_ENV`/
-`SKYR_API_URL` env vars, and any command takes `--format json` for
-machine-readable output.
+and usually the environment from the current branch. Override these with
+`--org`/`--repo`/`--env` or `SKYR_ORG`/`SKYR_REPO`/`SKYR_ENV`. `deployments list`
+and `deployments logs` default to all environments. Use `--env` or `SKYR_ENV`
+to select one, including with `--follow`. For `deployments rollback`, `approve`
+and `reject`, give the environment name as an argument. Set `SKYR_API_URL` to
+select the instance. Use `--format json` for machine-readable output.
 
 ## The deployment lifecycle
 
@@ -1656,6 +1658,7 @@ reference — look them up rather than guessing (see below).
 ```sh
 skyr deployments list             # states + rollback provenance of this repo's deployments
 skyr deployments logs --follow    # stream deployment progress in real time
+skyr deployments logs --env staging --follow  # follow only staging
 skyr resources list               # resources in the current env (DELETION column)
 skyr resources list --env staging
 skyr resources logs Skyr/Container.Pod:web
