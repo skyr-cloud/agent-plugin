@@ -1160,6 +1160,10 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   machines start|stop|force-stop|reboot <name>` (or the buttons on the instance's web
   page) act on the machine immediately, authorized on `resource:StartMachine`,
   `resource:StopMachine`, `resource:ForceStopMachine`, `resource:RebootMachine`.
+  A short name such as `box` searches all regions of the environment for
+  visible Machines. To select a region, use `stockholm:box`. If several
+  match, the CLI lists their IDs instead. For names containing `:` or ending
+  in `-` and 64 lowercase hex digits, copy the ID from `skyr resources list`.
   Force-stop cuts power immediately without guest cooperation, even during an
   in-flight stop or reboot: unsaved data may be lost and disks may need recovery.
   It requires `resource:ForceStopMachine` independently of `StopMachine`.
@@ -1176,8 +1180,8 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   on the next check, not instantly after an action. Health: running is healthy,
   restarting is degraded, stopped after a failure is failing, stopped cleanly
   or on request is healthy (it is doing what it was told).
-  Scheduling, start/stop and failure events land in `skyr resources logs
-  Skyr/Machine.Instance:<name>`. The resource's web-app page shows the state
+  For scheduling, start/stop and failure events, run `skyr resources logs`
+  with the ID from `skyr resources list`. The resource's web-app page shows the state
   (and why a stopped machine stopped) and a **serial console** (no guest
   agent; replays the current boot's output, follows the machine into its next
   boot), authorized on `resource:AttachMachineConsole` against the instance.
