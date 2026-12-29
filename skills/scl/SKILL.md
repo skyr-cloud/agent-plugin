@@ -107,8 +107,19 @@ let user: { name: Str }? = nil
 user?.name ?? "anonymous"       // optional chaining; result is Str
 ```
 
-There is no null-pointer error path: the type system forces you through
-`?.`, `??`, or `Std/Option` (`Option.unwrap` raises `Option.UnexpectedNil`).
+A guard can narrow an optional: `if (port != nil) port + 1`. The right
+operand of `&&` assumes the left is true, and that of `||` assumes it is
+false. Both `port != nil && port > 0` and `port == nil || port > 0` work
+for `port: Int?`. The compiler checks the right operand just like the
+corresponding `if` branch (`then` for `&&`, `else` for `||`).
+
+**Breaking change:** after proving a value non-`nil`, remove its `??`
+fallback, change `?.` to `.`, and remove any `case nil:` arm. These are
+type errors on the narrowed value, not on fields that remain optional.
+
+Bind the result of a call or index to a name before testing it: repeating
+the call or index gives a new value. You can also use `Std/Option`
+(`Option.unwrap` raises `Option.UnexpectedNil`).
 
 **`T?` is an optional type, never an omittable argument.** Call arity is exact:
 every parameter takes an argument, and an optional one takes `nil` to mean
@@ -143,7 +154,7 @@ let mode: Mode = .prod              // .prod alone has type enum { .prod }
   slot is a hard error; a comparison that can never hold — a disjoint variant,
   or an atom vs a string (`.prod` is not `"prod"`) — is flagged at compile time
   as always-`false`.
-- **Narrowing** fires against a *literal* atom: `if (m == .prod)` refines `m`
+- **Narrowing** fires against a *bare literal* atom: `if (m == .prod)` refines `m`
   to `enum { .prod }` in the `then`, and *subtracts* the variant in the `else`,
   so an `if`/`else if` chain gets progressively tighter (exhausting the set
   leaves `Never`). For `m: Mode?`, a positive match also drops the `nil`.
