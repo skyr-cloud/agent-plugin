@@ -37,8 +37,9 @@ to deploy resources.
 ## Mental model
 
 - The hierarchy is **Organization → Repository → Environment → Deployment**.
-  An environment is a git branch or tag (`main`, `tag:v1.0`); a deployment is
-  one commit of that environment. Deployment QIDs spell the whole chain:
+  An environment is a git branch or lightweight tag (`main`, `tag:v1.0`).
+  Push a commit directly, not an annotated or signed tag. A deployment is one
+  commit of that environment. Deployment QIDs spell the whole chain:
   `acme/shop::main@a10fb43f…` (`/` org/repo, `::` env, `@` commit).
 - `git push skyr main` is the deploy. Skyr evaluates `Main.scl` at the repo
   root, builds the resource dependency graph, and creates/updates/destroys
