@@ -78,7 +78,8 @@ to deploy resources.
   `environment:Create` plus the push permission; retention grants no authority.
 - Deleting a ref tears the environment down:
   `git push skyr --delete feature-x` destroys everything that environment
-  owns, in dependency order. Deletion starts on the next reconciliation
+  owns except **sticky** resources (such as `Artifact.File`), in dependency
+  order. Deletion starts on the next reconciliation
   tick even after repeated failures built up a long retry backoff; approval
   likewise does not inherit a proposal's backoff. If a deployment was failing
   only because its resources were failing, their recovery triggers a fresh
@@ -97,7 +98,10 @@ to deploy resources.
   ref: `skyr repo delete`, `skyr org delete <org>`, and
   `skyr auth delete-account` tear down every environment involved, then
   **permanently** erase the entity's data — one-way, no undo, gated behind
-  typing the entity's exact name to confirm. The entity stays visible with a
+  typing the entity's exact name to confirm. This teardown also destroys sticky
+  resources, including those left by previously deleted environments, under the
+  same approval and dependency rules as other resources, and erases all stored
+  files. The entity stays visible with a
   `deleting` status until the purge finishes; while `deleting` it accepts reads
   but no pushes or other changes. Deleted user and org names are retired for
   good; a deleted repository's name frees up for reuse.
@@ -1444,8 +1448,9 @@ Full reference: `curl -s https://skyr.foo/~docs/jobs.md`.
   acts as `Anonymous`; a bad or expired token is `401`; denied or absent is
   `404`). `contents` is a resource input, so `resource:View` still reveals it.
   Changing `name`, `contents` or `mediaType` makes a new File with a new URL;
-  the old sticky one keeps serving until deleted by hand, which also removes
-  the stored bytes. See <https://skyr.cloud/~docs/artifacts/> for a
+  the old sticky one keeps serving, even after its environment is deleted,
+  until it is deleted by hand or with its repository, organization or account.
+  Either removes the stored bytes. See <https://skyr.cloud/~docs/artifacts/> for a
   service-account download example.
 - **`HTTP.Resource({ name, state?, create?, check?, update?, delete? })`**
   manages anything an HTTP API exposes: one request per lifecycle transition,
